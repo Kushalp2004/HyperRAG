@@ -1,0 +1,27 @@
+# Bytecode & Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+src/*.egg-info/
+.pytest_cache/
+build/
+dist/
+.eggs/
+
+# Compiled extensions (rebuilt per platform via setup.py)
+*.so
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Downloaded BEIR datasets & temporary storage artifacts
+datasets/
+*.zip
+*.memmap
+
+# Conversation / scratch PDFs
+prompt-vsa.pdf
