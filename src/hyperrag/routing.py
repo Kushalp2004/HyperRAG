@@ -1,17 +1,16 @@
-from collections import defaultdict
 import numpy as np
 
 from .arena import fast_batch_hamming_search
 
 
 class SimHashLSHIndex:
-    """Multi-table SimHash LSH router operating on packed (N, 1250) uint8 vectors."""
+    """Multi-table SimHash LSH router backed by compact uint32 CSR arrays."""
 
     def __init__(
         self,
         dim: int = 10000,
-        num_tables: int = 12,
-        bits_per_table: int = 16,
+        num_tables: int = 24,
+        bits_per_table: int = 10,
         seed: int = 42,
     ):
         if bits_per_table > 16:
@@ -19,6 +18,7 @@ class SimHashLSHIndex:
         self.dim = dim
         self.num_tables = num_tables
         self.bits_per_table = bits_per_table
+        self.num_buckets = 1 << bits_per_table
         self.seed = seed
 
         rng = np.random.default_rng(seed)
@@ -33,7 +33,8 @@ class SimHashLSHIndex:
         )
 
         self.packed_matrix: np.ndarray | None = None
-        self.tables: list[dict[int, list[int]]] = []
+        self.bucket_offsets: np.ndarray | None = None
+        self.bucket_indices: np.ndarray | None = None
 
     def _compute_keys(self, packed_vectors: np.ndarray) -> np.ndarray:
         """Extracts num_tables uint16 bucket keys directly from packed uint8 bytes."""
@@ -46,34 +47,51 @@ class SimHashLSHIndex:
         return keys[0] if single else keys
 
     def build(self, packed_matrix: np.ndarray) -> "SimHashLSHIndex":
-        """Indexes a packed (N, packed_bytes) uint8 matrix into LSH tables."""
+        """Indexes a packed (N, packed_bytes) uint8 matrix into CSR LSH tables."""
         if packed_matrix.ndim != 2:
             raise ValueError("packed_matrix must be 2-dimensional [N, packed_bytes].")
         self.packed_matrix = packed_matrix
+        n_rows = packed_matrix.shape[0]
         keys = self._compute_keys(packed_matrix)
 
-        self.tables = [defaultdict(list) for _ in range(self.num_tables)]
-        for row_idx in range(packed_matrix.shape[0]):
-            row_keys = keys[row_idx]
-            for t in range(self.num_tables):
-                self.tables[t][int(row_keys[t])].append(row_idx)
+        self.bucket_offsets = np.zeros(
+            (self.num_tables, self.num_buckets + 1), dtype=np.uint32
+        )
+        self.bucket_indices = np.empty(self.num_tables * n_rows, dtype=np.uint32)
+
+        for t in range(self.num_tables):
+            table_keys = keys[:, t]
+            order = np.argsort(table_keys, kind="mergesort").astype(np.uint32)
+            counts = np.bincount(table_keys, minlength=self.num_buckets)
+
+            base = t * n_rows
+            self.bucket_offsets[t, 0] = base
+            self.bucket_offsets[t, 1:] = base + np.cumsum(counts, dtype=np.uint32)
+            self.bucket_indices[base : base + n_rows] = order
+
         return self
 
     def query_candidates(self, packed_query: np.ndarray) -> np.ndarray:
         """Returns deduplicated candidate row indices matching any LSH bucket."""
-        if self.packed_matrix is None:
+        if (
+            self.packed_matrix is None
+            or self.bucket_offsets is None
+            or self.bucket_indices is None
+        ):
             return np.empty(0, dtype=np.int64)
 
         q_keys = self._compute_keys(packed_query)
-        candidates: list[int] = []
+        slices = []
         for t in range(self.num_tables):
-            bucket = self.tables[t].get(int(q_keys[t]))
-            if bucket:
-                candidates.extend(bucket)
+            k = int(q_keys[t])
+            start = int(self.bucket_offsets[t, k])
+            end = int(self.bucket_offsets[t, k + 1])
+            if end > start:
+                slices.append(self.bucket_indices[start:end])
 
-        if not candidates:
+        if not slices:
             return np.empty(0, dtype=np.int64)
-        return np.unique(np.asarray(candidates, dtype=np.int64))
+        return np.unique(np.concatenate(slices)).astype(np.int64)
 
     def search(
         self, packed_query: np.ndarray, top_k: int = 10

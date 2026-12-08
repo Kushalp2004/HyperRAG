@@ -40,9 +40,14 @@ def test_lsh_exact_match_lookup():
         arena.add(engine.pack(vec))
 
     matrix = arena.get_active_memory_view()
-    lsh = SimHashLSHIndex(dim=10000, num_tables=12, bits_per_table=16, seed=42).build(
+    lsh = SimHashLSHIndex(dim=10000, num_tables=24, bits_per_table=10, seed=42).build(
         matrix
     )
+
+    assert lsh.bucket_offsets is not None and lsh.bucket_offsets.dtype == np.uint32
+    assert lsh.bucket_offsets.shape == (24, 1025)
+    assert lsh.bucket_indices is not None and lsh.bucket_indices.dtype == np.uint32
+    assert lsh.bucket_indices.shape == (24 * len(matrix),)
 
     target_idx = 275
     query = matrix[target_idx]
@@ -62,7 +67,7 @@ def test_lsh_clustered_recall_and_scan_reduction():
     matrix = arena.get_active_memory_view()
     N = matrix.shape[0]
 
-    lsh = SimHashLSHIndex(dim=10000, num_tables=12, bits_per_table=16, seed=42).build(
+    lsh = SimHashLSHIndex(dim=10000, num_tables=24, bits_per_table=10, seed=42).build(
         matrix
     )
 

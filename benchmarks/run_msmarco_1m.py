@@ -95,12 +95,12 @@ def stream_msmarco(num_docs: int, num_queries: int) -> tuple[list[str], list[str
 
 
 def estimate_lsh_bytes(lsh: SimHashLSHIndex) -> int:
-    """Estimates memory footprint of LSH hash tables in bytes."""
+    """Returns exact memory footprint of CSR LSH arrays in bytes."""
     total = 0
-    for table in lsh.tables:
-        total += sys.getsizeof(table)
-        for bucket in table.values():
-            total += sys.getsizeof(bucket) + 8 * len(bucket)
+    if lsh.bucket_offsets is not None:
+        total += int(lsh.bucket_offsets.nbytes)
+    if lsh.bucket_indices is not None:
+        total += int(lsh.bucket_indices.nbytes)
     return total
 
 
@@ -186,8 +186,8 @@ def main():
     parser.add_argument("--num-queries", type=int, default=200)
     parser.add_argument("--batch-size", type=int, default=512)
     parser.add_argument("--output-dir", type=str, default="artifacts/msmarco_1m")
-    parser.add_argument("--bits-per-table", type=int, default=16)
-    parser.add_argument("--num-tables", type=int, default=12)
+    parser.add_argument("--bits-per-table", type=int, default=10)
+    parser.add_argument("--num-tables", type=int, default=24)
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
