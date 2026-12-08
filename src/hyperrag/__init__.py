@@ -7,6 +7,9 @@ from .arena import (
 from .benchmark import BEIRDataLoader, HyperRAGEvaluator
 from .encoders import HybridTextEncoder, NGramEncoder, SemanticProjectionEncoder
 from .engine import HypervectorEngine
+from .extractor import TripleExtractor
+from .reasoner import VSAReasoningEngine
+from .routing import SimHashLSHIndex
 from .storage import PersistentVectorStore, TombstoneManager
 
 __all__ = [
@@ -22,4 +25,7 @@ __all__ = [
     "TombstoneManager",
     "BEIRDataLoader",
     "HyperRAGEvaluator",
+    "SimHashLSHIndex",
+    "TripleExtractor",
+    "VSAReasoningEngine",
 ]

@@ -20,6 +20,7 @@ env/
 
 # Downloaded BEIR datasets & temporary storage artifacts
 datasets/
+artifacts/
 *.zip
 *.memmap
 

@@ -45,6 +45,9 @@ setup(
     description="HyperRAG 10,000-D Binary Vector Retrieval Engine",
     package_dir={"": "src"},
     packages=find_packages(where="src"),
+    extras_require={
+        "benchmark": ["faiss-cpu", "matplotlib", "datasets"],
+    },
     ext_modules=ext_modules,
     cmdclass={"build_ext": OptionalBuildExt},
     python_requires=">=3.9",
